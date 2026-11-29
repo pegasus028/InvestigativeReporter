@@ -1,5 +1,6 @@
 /* node tools/e2e.js [shotsDir] — plays every mode of the student app end to end against a mocked backend.
-   Standard 63 tasks → 735 · Advanced 150 → 1750 · Advanced II 150 → 1750, then "Keep going" into Standard (+735),
+   Standard 63 tasks → 735 · Advanced 150 → 1750 · Advanced II 150 → 1750 · Unit 6 150 → 1750 (live and solo),
+   then "Keep going" into Standard (+735) and from Unit 6 into Advanced II (+1750),
    a wrong-answer pass (5 and 0 points), key-position balance, banned wording in Advanced II, and page errors.
    Needs Playwright (npm i -g playwright). Exit code 1 on any failure. */
 const {chromium} = require('playwright');
@@ -34,7 +35,9 @@ async function answer(page, s, opts) {
   const it = s.it, k = s.step; opts = opts || {};
   const q = await page.textContent('#q'); const src = await page.textContent('#src');
   let key, kind;
-  if (it.role === 'D') { if (k === 0) { key = it.be; kind = 'mc'; } else if (k === 1) { key = it.doer; kind = 'mc'; } else { key = it.active; kind = 'ord'; } }
+  if (it.u6) { if (it.role === 'D') { key = k === 0 ? it.doer : k === 1 ? await page.evaluate(s => U6_STRUCT[s], it.struct) : it.build; kind = k < 2 ? 'mc' : 'ord'; }
+    else { key = k === 0 ? it.parts[it.obj].replace(/[.]$/, '') : k === 1 ? it.vg : it.build; kind = k === 0 ? 'tap' : k === 1 ? 'mc' : 'ord'; } }
+  else if (it.role === 'D') { if (k === 0) { key = it.be; kind = 'mc'; } else if (k === 1) { key = it.doer; kind = 'mc'; } else { key = it.active; kind = 'ord'; } }
   else { if (k === 0) { key = it.parts[it.obj].replace(/[.]$/, ''); kind = 'tap'; } else if (k === 1) { key = (it.adv || it.adv2) ? it.vg : it.v3; kind = 'mc'; } else { key = it.passive; kind = 'ord'; } }
   let pos = null;
   if (kind === 'mc') {
@@ -108,17 +111,83 @@ async function join(page, mode, name, solo) {
     // done screen: keep going
     const more = await page.$$eval('#more button', bs => bs.map(b => b.textContent));
     console.log('keep-going buttons: ' + more.join(' | '));
-    if (more.length !== 2) fail('expected 2 keep-going buttons, got ' + more.length);
+    if (more.length !== 3) fail('expected 3 keep-going buttons (Standard, Advanced, Unit 6), got ' + more.length);
     if (shots) await page.screenshot({path: path.join(shots, '05-done-keepgoing.png')});
     await page.click('#more button >> text=Standard');
     const s0 = await st(page); if (s0.mode !== 'std' || s0.n !== 71) fail('keep going did not extend the queue to 71: ' + s0.n + ' ' + s0.mode);
     await playAll(page, 'adv2 → keep going std', 63, 2485);
     const more2 = await page.$$eval('#more button', bs => bs.map(b => b.textContent));
-    if (more2.length !== 1 || !/Advanced \(50/.test(more2[0])) fail('after Standard, expected only the Advanced button: ' + more2.join('|'));
+    if (more2.length !== 2 || !more2.some(t => /Advanced \(50/.test(t)) || !more2.some(t => /Unit 6 \(50/.test(t))) fail('after Standard, expected Advanced and Unit 6 buttons: ' + more2.join('|'));
     const last = posts.filter(p => p.action === 'score').pop();
     if (!last || last.score !== 2485 || last.cases !== 71) fail('last score POST wrong: ' + JSON.stringify(last));
     else console.log('last POST to board: score ' + last.score + ', cases ' + last.cases + ', asked ' + last.asked);
     if (errors.length) fail('adv2 page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
+  // 2b) Unit 6, live (mock board): sign-in label, header, every task, key positions, wording, POSTs carry mode u6, keep going
+  {
+    const {page, errors, posts, ctx} = await newPage(browser);
+    const lab0 = await page.textContent('#who'); if (lab0 !== 'English 4 · Unit 5') fail('sign-in label before choosing: ' + lab0);
+    await page.click('#modes .mode[data-mode=u6]');
+    const lab1 = await page.textContent('#who'); if (lab1 !== 'English 4 · Unit 6') fail('sign-in label with Unit 6 chosen: ' + lab1); else console.log('sign-in label: "' + lab1 + '"');
+    if (!/hotel, café or tour/.test(await page.textContent('#intro'))) fail('sign-in intro did not switch to Unit 6');
+    await page.click('#modes .mode[data-mode=std]'); if ((await page.textContent('#who')) !== 'English 4 · Unit 5') fail('label did not switch back to Unit 5');
+    await join(page, 'u6', 'Guest#1', false);
+    const header = await page.textContent('#who'); if (!/Guest#1 · Unit 6/.test(header)) fail('header does not say Unit 6: ' + header); else console.log('header: "' + header + '"');
+    const posCount = [0, 0, 0, 0], posSeq = [];
+    await playAll(page, 'u6', 150, 1750, (s, r) => {
+      if (r.pos !== null) { posCount[r.pos]++; posSeq.push(r.pos); }
+      if (/undefined|null|NaN/.test(r.q + r.fb + r.src)) fail(s.id + ' T' + (s.step + 1) + ' shows undefined/null: ' + (r.q + ' | ' + r.src));
+      if (/Which form of be|keep the tense|flood|news report/i.test(r.q + r.src)) fail(s.id + ' T' + (s.step + 1) + ' shows Unit 5 wording: ' + r.q);
+      if (/\.\./.test(r.fb)) fail(s.id + ' feedback has ".."');
+      if (!/Correct\./.test(r.fb)) fail(s.id + ' T' + (s.step + 1) + ' feedback not Correct: ' + r.fb.slice(0, 80));
+    });
+    const run = Math.max(...posSeq.map((p, i) => { let n = 1; while (i - n >= 0 && posSeq[i - n] === p) n++; return n; }));
+    console.log('u6 key positions (A B C D): ' + posCount.join(' ') + ' · longest run ' + run);
+    if (Math.max(...posCount) - Math.min(...posCount) > 2) fail('u6 key positions not balanced: ' + posCount.join(' '));
+    if (run > 2) fail('u6 key in the same position 3 times running');
+    const sc = posts.filter(p => p.action === 'score'); const reg = posts.find(p => p.action === 'register');
+    if (!reg || reg.mode !== 'u6' || !sc.length || sc.some(p => p.mode !== 'u6')) fail('POSTs do not carry mode u6'); else console.log('register + ' + sc.length + ' score POSTs carry mode u6');
+    const more = await page.$$eval('#more button', bs => bs.map(b => b.textContent));
+    console.log('u6 keep-going buttons: ' + more.join(' | '));
+    if (more.length !== 3 || !/Standard/.test(more.join()) || !/Advanced II/.test(more.join())) fail('u6: expected 3 keep-going buttons (Standard, Advanced, Advanced II)');
+    if (shots) await page.screenshot({path: path.join(shots, '25-u6-done-keepgoing-1024.png')});
+    await page.click('#more button >> text=Advanced II');
+    await playAll(page, 'u6 → keep going adv2', 150, 3500);
+    const last = posts.filter(p => p.action === 'score').pop();
+    if (!last || last.score !== 3500 || last.cases !== 100) fail('u6 last score POST wrong: ' + JSON.stringify(last));
+    if (errors.length) fail('u6 page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
+  // 2c) Unit 6 solo practice (holiday self-study): no board, clock says solo, no score POSTs, all 50 cases, reload keeps progress
+  {
+    const {page, errors, posts, ctx} = await newPage(browser);
+    await join(page, 'u6', 'Ploy', true);
+    await page.waitForTimeout(700); const clock = await page.textContent('#clock'); if (clock !== 'solo') fail('u6 solo clock: ' + clock);
+    for (let i = 0; i < 30; i++) await answer(page, await st(page));
+    await page.reload(); await page.waitForSelector('#vPlay:not(.hide)');
+    const mid = await st(page); if (mid.qi !== 10 || mid.mode !== 'u6') fail('u6 solo reload lost progress: ' + JSON.stringify({qi: mid.qi, mode: mid.mode}));
+    await playAll(page, 'u6 solo (rest after reload)', 120, 1750);
+    if (posts.some(p => p.action === 'score' || p.action === 'register')) fail('u6 solo sent POSTs to the board');
+    else console.log('u6 solo: no POSTs to the board, clock "solo", reload kept the place');
+    if (errors.length) fail('u6 solo page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
+  // 2d) Unit 6 wrong answers: second try 5, wrong twice 0, then right 10, no bonus; ?mode=u6 preselects Unit 6
+  {
+    const {page, errors, ctx} = await newPage(browser);
+    await page.goto('file://' + path.join(root, 'index.html') + '?mode=u6');
+    if ((await page.textContent('#who')) !== 'English 4 · Unit 6' || !(await page.$('#modes .mode.on[data-mode=u6]'))) fail('?mode=u6 did not preselect Unit 6');
+    await page.fill('#name', 'Guest#3'); await page.click('#soloBtn'); await page.waitForSelector('#vPlay:not(.hide)');
+    let s = await st(page); const before = s.score; if (s.mode !== 'u6') fail('?mode=u6 join mode ' + s.mode);
+    const r1 = await answer(page, await st(page), {wrong: 1});
+    const r2 = await answer(page, await st(page), {wrong: 2});
+    await answer(page, await st(page));
+    s = await st(page);
+    if (s.score - before !== 15) fail('u6 wrong-answer scoring: got +' + (s.score - before) + ', expected +15');
+    else console.log('u6 wrong-answer pass: +15 (5 + 0 + 10, no bonus)');
+    if (!/5 pts/.test(r1.fb) || !/0 pts/.test(r2.fb)) fail('u6 second try / wrong twice points not shown');
+    if (errors.length) fail('u6 wrong-answer page errors: ' + errors.join(' | '));
     await ctx.close();
   }
   // 3) Advanced II, wrong answers: second try = 5, wrong twice = 0, hints shown
@@ -178,6 +247,37 @@ async function join(page, mode, name, solo) {
     if (r.mode !== 'adv2' || r.n !== 50 || !r.adv2 || r.score !== 0) fail('Reset after keep going: ' + JSON.stringify(r)); else console.log('Reset after keep going: back to Advanced II, 50 cases, 0');
     if (errors.length) fail('reset page errors: ' + errors.join(' | '));
     await ctx.close();
+  }
+  // 6b) Reset after keep going from Unit 6 → back to Unit 6
+  {
+    const {page, errors, ctx} = await newPage(browser);
+    await join(page, 'u6', 'Guest#4', false);
+    await page.evaluate(() => { S.qi = S.queue.length; save(); route(); });
+    await page.click('#more button >> text=Standard');
+    await page.evaluate(() => applyTimer({epoch: '8', timer: {running: true, expirationMs: Date.now() + 3600e3}, now: Date.now()}));
+    const r = await page.evaluate(() => ({mode: S.mode, n: S.queue.length, score: S.score, u6: S.queue.every(id => ALL[id].u6), who: document.getElementById('who').textContent}));
+    if (r.mode !== 'u6' || r.n !== 50 || !r.u6 || r.score !== 0) fail('Reset after keep going from u6: ' + JSON.stringify(r)); else console.log('Reset after keep going: back to Unit 6, 50 cases, 0 · header "' + r.who + '"');
+    if (errors.length) fail('u6 reset page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
+  // 4b) Unit 6 screenshots: sign-in, every task of one Detective and one Reporter case (+ feedback), 1024 and 390
+  if (shots) {
+    for (const vp of [{width: 1024, height: 768, n: '1024'}, {width: 390, height: 844, n: '390'}]) {
+      const {page, ctx} = await newPage(browser, vp);
+      await page.click('#modes .mode[data-mode=u6]');
+      await page.screenshot({path: path.join(shots, '20-u6-signin-' + vp.n + '.png'), fullPage: true});
+      await join(page, 'u6', 'Guest#2', true);
+      const want = {UD1: 1, UD20: 1, UR3: 1, UR17: 1}; let shotN = 0;
+      for (let g = 0; g < 160 && shotN < 12; g++) {
+        const s = await st(page);
+        if (want[s.id]) { shotN++; const b = path.join(shots, '21-u6-' + vp.n + '-' + s.id + '-t' + (s.step + 1));
+          await page.screenshot({path: b + '.png', fullPage: true}); await answer(page, s, {shot: b + '-fb.png'}); }
+        else await answer(page, s);
+      }
+      const ow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (ow > 0) fail('u6 horizontal overflow at ' + vp.n + ': ' + ow + 'px');
+      await ctx.close();
+    }
   }
   // 4) Screenshots of Advanced II screens on phone and iPad sizes
   if (shots) {

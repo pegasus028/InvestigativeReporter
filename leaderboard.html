@@ -102,9 +102,9 @@
   .kv{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px dashed rgba(244,234,215,.14)}
   .kv:last-child{border-bottom:0}
   .kv b{font-family:'Fraunces',serif;font-size:16px}
-  /* mode dot before each name: Standard green · Advanced yellow · Advanced II orange */
+  /* mode dot before each name: Standard green · Advanced yellow · Advanced II orange · Unit 6 purple (needs 'u6' in Code.gs's mode list) */
   .md{display:inline-block;width:.62em;height:.62em;border-radius:50%;margin-right:.38em;vertical-align:.08em;flex:0 0 auto;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
-  .md.std{background:#3fae6d}.md.adv{background:#f2c94c}.md.adv2{background:#f08a24}
+  .md.std{background:#3fae6d}.md.adv{background:#f2c94c}.md.adv2{background:#f08a24}.md.u6{background:#a77be0}
   .mdkey{font-size:11px;font-weight:400;letter-spacing:.02em;color:rgba(244,234,215,.65);margin-left:8px;white-space:nowrap}
   .feed{flex:1;overflow:hidden;min-height:0;display:flex;flex-direction:column}
   .feedlist{overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:rgba(200,150,30,.5) transparent}
@@ -283,7 +283,7 @@
         <div class="kv"><span>Top score</span><b id="kTop">0</b></div>
       </div>
       <div class="panel feed">
-        <h3>Full standings <span class="mdkey"><span class="md std"></span>Standard <span class="md adv"></span>Advanced <span class="md adv2"></span>Advanced II</span></h3>
+        <h3>Full standings <span class="mdkey"><span class="md std"></span>Standard <span class="md adv"></span>Advanced <span class="md adv2"></span>Advanced II <span class="md u6"></span>Unit 6</span></h3>
         <div class="feedlist" id="feedList"></div>
       </div>
     </div>
@@ -353,7 +353,7 @@ const podStrip = document.getElementById('podStrip');
 let cardState = {};          // team -> {el, score, rank}
 let lastOrder = [], lastKey = '';
 
-const MODE_DOT={std:'🟢',adv:'🟡',adv2:'🟠'}, MODE_TXT={std:'Standard',adv:'Advanced',adv2:'Advanced II'};
+const MODE_DOT={std:'🟢',adv:'🟡',adv2:'🟠',u6:'🟣'}, MODE_TXT={std:'Standard',adv:'Advanced',adv2:'Advanced II',u6:'Unit 6'};
 const dot=t=>MODE_TXT[t.mode]?'<span class="md '+t.mode+'" title="'+MODE_TXT[t.mode]+'"></span>':'';
 function renderTop3(sorted){
   const top = sorted.slice(0,3);

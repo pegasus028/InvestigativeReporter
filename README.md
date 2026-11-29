@@ -23,6 +23,24 @@ and "All cases closed" offers "Keep going" into a mode not played yet (the score
 Checks: `node tools/check-adv2.js` (bank rules, longest-key share) · `node tools/e2e.js [shots]` (all modes, mocked backend) ·
 `node tools/e2e-board.js [shots]` (teacher board + 3 students in 3 modes against an in-memory copy of Code.gs).
 
+## Unit 6 mode (29 Nov 2026)
+Top button on the sign-in screen, "Unit 6 · Who did it?" (`data-mode="u6"`; header "· Unit 6", "· U6" on phones; the sign-in label reads
+"English 4 · Unit 6" while it is chosen). Link `?mode=u6` preselects it. Same engine, roles, scoring, board, podium and music; 50 cases in
+`data-u6.js` on the causative passive (have / get + thing + V3) as a variant of the Unit 5 passive, in hotel, café, homestay and tour settings,
+using the 10 Unit 6 words.
+- **Detective** (25): a sentence → Task 1 who did the action (the subject herself, someone else, the thing…) · Task 2 which structure
+  (four fixed labels in `U6_STRUCT`: active · passive be + V3 · causative passive have/get + thing + V3 · past perfect) · Task 3 rebuild it
+  as the other structure (causative → Unit 5 passive keeping the tense: *is having it replaced → is being replaced*; passive, active and
+  past perfect → causative passive).
+- **Reporter** (25): what happened → Task 1 tap the thing that received the action · Task 2 the form after have/get or the form of have
+  (tense, do/did in questions and negatives, after / to / should / can, had it made vs had made it, bad experiences) · Task 3 build the sentence.
+- "Keep going" offers the other three modes (and Unit 5 players get Unit 6). Solo practice works for holiday self-study (no board).
+- Backend: no change needed; scores reach the board. `Code.gs` keeps only `std/adv/adv2` as modes, so Unit 6 players show **no mode dot**
+  until `'u6'` is added to that list (one line, then a new deployment version). The board already draws the purple Unit 6 dot.
+- Checks: `node tools/check-u6.js` (counts, one key, struct keys, block rules, fences: no adjective-like V3, no other verb patterns,
+  no by-phrase in Detective sentences, 10/10 words, longest-key share 25%). `tools/e2e.js` and `tools/e2e-board.js` now cover Unit 6
+  (`U6_BACKEND=1 node tools/e2e-board.js` emulates the patched Code.gs and expects the purple dot).
+
 ## Passive Lab (`lab/`)
 
 Self-study page for the three passive question types (fill in the blank, error ID, same meaning), added 27 Nov 2026: https://pegasus028.github.io/InvestigativeReporter/lab/

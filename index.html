@@ -58,6 +58,9 @@ input[type=text],select{width:100%;font:inherit;font-size:18px;padding:13px;bord
 .mut{color:var(--mut);font-size:13px;line-height:1.6}
 .hide{display:none!important}
 .modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px}
+.modes .grp{grid-column:1/-1;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut);margin:4px 0 -4px}
+.mode.u6{grid-column:1/-1}
+.mode .new{display:inline-block;font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.14em;background:var(--acc);color:#10151f;border-radius:6px;padding:2px 6px;margin-left:8px;vertical-align:middle}
 .sub{font-size:14px;color:var(--mut);line-height:1.5;margin-bottom:6px}.sub b{color:var(--ink)}
 .more{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
 .mode{background:var(--chip);border:2px solid var(--line);border-radius:12px;padding:12px;text-align:left;font-size:13px;line-height:1.45;color:var(--mut)}
@@ -79,8 +82,11 @@ a.lnk{color:var(--mut);font-size:12px}
   <!-- sign in -->
   <div id="vJoin" class="card">
     <h1>Investigative <em>Reporter</em></h1>
-    <p class="mut" style="margin-top:10px">You switch between two jobs.<br>🕵️ <b>Detective</b>: read a passive sentence from a real news report, fix <i>be</i>, find who did it, and rebuild the active sentence.<br>📰 <b>Reporter</b>: take an active sentence and write it up in the passive.</p>
+    <p class="mut" id="intro" style="margin-top:10px">You switch between two jobs.<br>🕵️ <b>Detective</b>: read a passive sentence from a real news report, fix <i>be</i>, find who did it, and rebuild the active sentence.<br>📰 <b>Reporter</b>: take an active sentence and write it up in the passive.</p>
     <div class="modes" id="modes">
+      <div class="grp">Unit 6 · causative passive</div>
+      <button class="mode u6" data-mode="u6"><b>Unit 6 · Who did it?<span class="new">NEW</span></b>Did she do it herself, did the thing get it (be + V3), or did someone else do it for her (have / get + thing + V3)? Hotels, cafés and tours.</button>
+      <div class="grp">Unit 5 · passive voice</div>
       <button class="mode on" data-mode="std"><b>Standard</b>be + V3 in every tense: is, was, has been, had been, are being…</button>
       <button class="mode" data-mode="adv"><b>Advanced</b>Shells around be + V3: could be, could have been, to be, to have been, after being, having been…</button>
       <button class="mode" data-mode="adv2"><b>Advanced II</b>V2 vs V3 and headlines, impersonal passives (It is expected that…, is said to be…), reduced relatives (the roads closed last week…)</button>
@@ -131,6 +137,7 @@ a.lnk{color:var(--mut);font-size:12px}
 <script src="data.js?v=6"></script>
 <script src="data-adv.js?v=2"></script>
 <script src="data-adv2.js?v=3"></script>
+<script src="data-u6.js?v=1"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='invrep-v1';
@@ -147,10 +154,16 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const ALL={}; DETECTIVE.forEach(d=>ALL[d.id]=Object.assign({role:'D'},d)); REPORTER.forEach(r=>ALL[r.id]=Object.assign({role:'R'},r));
 (window.ADV_DETECTIVE||[]).forEach(d=>ALL[d.id]=Object.assign({role:'D',adv:true},d)); (window.ADV_REPORTER||[]).forEach(r=>ALL[r.id]=Object.assign({role:'R',adv:true},r));
 (window.ADV2_DETECTIVE||[]).forEach(d=>ALL[d.id]=Object.assign({role:'D',adv2:true},d)); (window.ADV2_REPORTER||[]).forEach(r=>ALL[r.id]=Object.assign({role:'R',adv2:true},r));
-const IDS={std:Object.keys(ALL).filter(k=>!ALL[k].adv&&!ALL[k].adv2), adv:Object.keys(ALL).filter(k=>ALL[k].adv), adv2:Object.keys(ALL).filter(k=>ALL[k].adv2)};
-const MODE_NAME={std:'Standard',adv:'Advanced',adv2:'Advanced II'}, MODE_SHORT={std:'',adv:'Adv',adv2:'Adv II'};
+(window.U6_DETECTIVE||[]).forEach(d=>ALL[d.id]=Object.assign({role:'D',u6:true},d)); (window.U6_REPORTER||[]).forEach(r=>ALL[r.id]=Object.assign({role:'R',u6:true},r));
+const IDS={std:Object.keys(ALL).filter(k=>!ALL[k].adv&&!ALL[k].adv2&&!ALL[k].u6), adv:Object.keys(ALL).filter(k=>ALL[k].adv), adv2:Object.keys(ALL).filter(k=>ALL[k].adv2), u6:Object.keys(ALL).filter(k=>ALL[k].u6)};
+const MODE_NAME={std:'Standard',adv:'Advanced',adv2:'Advanced II',u6:'Unit 6'}, MODE_SHORT={std:'',adv:'Adv',adv2:'Adv II',u6:'U6'};
+const MODES=['std','adv','adv2','u6'];
+const unitOf=m=>m==='u6'?'Unit 6':'Unit 5';
+const INTRO={u5:$('intro').innerHTML,
+  u6:'You switch between two jobs.<br>🕵️ <b>Detective</b>: read a sentence from a hotel, café or tour, find who really did the job, name the structure, and rebuild it.<br>📰 <b>Reporter</b>: read what happened, find the thing that received the action, and write it up with have / get + thing + V3.'};
 let MODE='std';
-document.querySelectorAll('#modes .mode').forEach(b=>b.onclick=()=>{ MODE=b.dataset.mode; document.querySelectorAll('#modes .mode').forEach(x=>x.classList.toggle('on',x===b)); });
+function pickMode(m){ if(!IDS[m]||!IDS[m].length) return; MODE=m; document.querySelectorAll('#modes .mode').forEach(x=>x.classList.toggle('on',x.dataset.mode===m)); $('intro').innerHTML=m==='u6'?INTRO.u6:INTRO.u5; hud(); }
+document.querySelectorAll('#modes .mode').forEach(b=>b.onclick=()=>pickMode(b.dataset.mode));
 /* the rule each shell sets for be (Reporter feedback in Advanced mode) */
 function shellRule(sh){ sh=sh||'';
   if(/having/.test(sh)) return 'After having, be becomes been: having been + V3.';
@@ -167,7 +180,7 @@ function fresh(name,offline,mode){mode=mode||MODE;return {name,offline:!!offline
 function save(){ try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} }
 function load(){ try{const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.name&&s.queue&&s.queue.every(id=>ALL[id])) return s;}catch(e){} return null; }
 function show(v){['vJoin','vWait','vPlay','vDone'].forEach(x=>$(x).classList.toggle('hide',x!==v));}
-function hud(){ $('logoutBtn').classList.toggle('hide',!S); if(!S) $('who').textContent='English 4 · Unit 5'; $('score').textContent=S?S.score:0; $('streak').textContent=S?S.streak:0; if(S){ const narrow=window.matchMedia&&matchMedia('(max-width:520px)').matches; $('who').textContent=S.name+(S.mode&&S.mode!=='std'?' · '+(narrow?MODE_SHORT[S.mode]:MODE_NAME[S.mode]):'')+(S.offline&&!narrow?' · solo':''); } }
+function hud(){ $('logoutBtn').classList.toggle('hide',!S); if(!S) $('who').textContent='English 4 · '+unitOf(MODE); $('score').textContent=S?S.score:0; $('streak').textContent=S?S.streak:0; if(S){ const narrow=window.matchMedia&&matchMedia('(max-width:520px)').matches; $('who').textContent=S.name+(S.mode&&S.mode!=='std'?' · '+(narrow?MODE_SHORT[S.mode]:MODE_NAME[S.mode]):'')+(S.offline&&!narrow?' · solo':''); } }
 
 /* ---------- sync ---------- */
 let sending=false, dirty=false;
@@ -342,12 +355,56 @@ function renderAdv2(it,st,done){
     }
   }
 }
+/* ---------- Unit 6 (data-u6.js): who did it? active / passive / causative passive / past perfect ----------
+   Detective: sentence → Task 1 who did the action · Task 2 which structure (4 fixed labels, U6_STRUCT) · Task 3 rebuild as the other structure.
+   Reporter: situation → Task 1 tap the thing that received the action · Task 2 the form after / of have · Task 3 build the causative passive. */
+function glossU6(it){ const txt=[it.sent,it.frame,(it.parts||[]).join(' '),(it.build||[]).join(' ')].join(' ').toLowerCase(), g=[];
+  for(const k in (window.U6_GLOSS||{})) if(txt.indexOf(k)>=0 && g.indexOf(U6_GLOSS[k])<0) g.push(U6_GLOSS[k]); $('gloss').textContent=g.join(' · '); }
+function renderU6(it,st,done){
+  const SL=window.U6_STRUCT||{}, SW=window.U6_STRUCT_WHY||{};
+  const sub=html=>{ $('sub').innerHTML=html; $('sub').classList.toggle('hide',!html); };
+  const causBuild=/\b(have|has|had|having|got|get|gets)\b/.test(it.build.slice(1).join(' '))||/^(Did|Does)$/.test(it.build[0]);
+  glossU6(it);
+  if(it.role==='D'){
+    $('rIcon').textContent='🕵️'; $('rKick').textContent='Role 1 · Detective · task '+(st+1)+' of 3'; $('rTitle').textContent='Who did it?';
+    $('src').textContent='CASE FILE · Unit 6 · '+it.src+(st>1?' · '+SL[it.struct].split(':')[0]:'');
+    $('sent').textContent=it.sent;
+    if(st===0){
+      $('q').textContent='Task 1 · '+(it.q1||'Who did the action?'); HINT='Did the subject do it herself? Did a thing receive it? Or did someone else do it for her, or to her?';
+      mc(it.doer,it.doerWrong,ok=>done(ok,'<b>'+esc(it.doer)+'</b>. '+esc(it.fb1)));
+    }else if(st===1){
+      $('q').textContent='Task 2 · Which structure is it?'; HINT='Look at the verb group: be + V3? have / get + thing + V3? had + V3 + thing? Or one simple verb?';
+      const k=it.struct, wrongs=Object.keys(SL).filter(x=>x!==k).map(x=>SL[x]);
+      mc(SL[k],wrongs,ok=>{ $('src').textContent='CASE FILE · Unit 6 · '+it.src+' · '+SL[k].split(':')[0]; done(ok,'<b>'+esc(SL[k].split(':')[0])+'</b>. '+esc(it.why||SW[k]||'')); });
+    }else{
+      $('q').textContent='Task 3 · '+it.t3+' Start with the block that has a capital letter.';
+      HINT=causBuild?'Person + have / get (carrying the tense) + thing + V3, then the rest.':'Thing + be (in the same tense that have had) + V3, then the rest.';
+      order(it.build,ok=>done(ok,(causBuild?'Causative passive: ':'Passive: ')+'<b>'+esc(it.build.join(' '))+'</b>'),it.alt);
+    }
+  }else{
+    $('rIcon').textContent='📰'; $('rKick').textContent='Role 2 · Reporter · task '+(st+1)+' of 3'; $('rTitle').textContent='Write it up: have it done';
+    $('src').textContent='SERVICE DESK · Unit 6 · '+it.src;
+    const act=it.parts.join(' ');
+    if(st===0){
+      $('sent').textContent=''; $('q').textContent='Task 1 · Tap the THING that received the action (not the person who did the job).';
+      pickBlock(it.parts,it.obj,ok=>{ $('sent').textContent=act; done(ok,'<b>'+esc(it.parts[it.obj].replace(/[.,]$/,''))+'</b>. '+esc(it.fb1||'In the causative passive it comes straight after have / get: have + thing + V3.')); },it.objAlt,'The thing is what got done (washed, cut, fixed, stolen…), not the person who did the job.');
+    }else if(st===1){
+      $('sent').innerHTML=fillGap(it.frame,''); sub('What happened: <b>'+esc(act)+'</b>');
+      $('q').textContent='Task 2 · '+it.q2; HINT=it.h2||'Check the order (have / get + thing + verb), the form of the verb after the thing, and the time words.';
+      mc(it.vg,it.vgWrong,ok=>{ $('sent').innerHTML=fillGap(it.frame,it.vg); done(ok,'<b>'+esc(it.vg)+'</b>. '+esc(it.why)); });
+    }else{
+      $('sent').textContent=act;
+      $('q').textContent='Task 3 · '+it.t3+' Start with the block that has a capital letter.'; HINT='Person + have / get (carrying the tense) + thing + V3, then the rest.';
+      order(it.build,ok=>done(ok,'Causative passive: <b>'+esc(it.build.join(' '))+'</b>'),it.alt);
+    }
+  }
+}
 /* "All cases closed": keep going with a mode not played yet. The score keeps adding up on the board. */
 function drawMore(){
-  const left=['std','adv','adv2'].filter(m=>IDS[m].length && !IDS[m].every(id=>S.queue.indexOf(id)>=0));
+  const left=MODES.filter(m=>IDS[m].length && !IDS[m].every(id=>S.queue.indexOf(id)>=0));
   $('doneMsg').textContent=left.length?'Every case solved. Keep going with another set: your score keeps adding up'+(S.offline?'.':' on the board.'):'Every case solved. Look at the board for the podium.';
   const box=$('more'); box.innerHTML='';
-  left.forEach(m=>{ const b=document.createElement('button'); b.className='btn'+(m==='adv2'?'':' ghost'); b.textContent='Keep going: '+MODE_NAME[m]+' ('+IDS[m].length+' cases)';
+  left.forEach(m=>{ const b=document.createElement('button'); const main=left.indexOf('u6')>=0?'u6':'adv2'; b.className='btn'+(m===main?'':' ghost'); b.textContent='Keep going: '+MODE_NAME[m]+' ('+IDS[m].length+' cases)';
     b.onclick=()=>{ S.queue=S.queue.concat(shuffle(IDS[m])); S.mode=m; S.step=0; S.caseClean=true; save(); hud(); sync(); route(); window.scrollTo(0,0); }; box.appendChild(b); });
 }
 
@@ -361,7 +418,7 @@ function render(){
   $('caseNo').textContent=S.qi+1; $('caseTot').textContent=S.queue.length;
   const done=(ok,html)=>{ const res=award(ok); feedback(ok,html,res); finishStep(); };
   $('sub').classList.add('hide'); $('sub').innerHTML='';
-  if(it.adv2) renderAdv2(it,st,done); else renderClassic(it,st,done);
+  if(it.u6) renderU6(it,st,done); else if(it.adv2) renderAdv2(it,st,done); else renderClassic(it,st,done);
   if(S.answered){ cur.locked=true; $('area').querySelectorAll('button').forEach(b=>b.disabled=true); $('fb').innerHTML='<div class="fb"><b>Already answered.</b> Your points for this task are saved. Tap Next.</div>'; finishStep(); }
   else if(cur.tries) $('fb').innerHTML='<div class="fb no"><b>Second try.</b> One more try for 5 points.'+(HINT?'<br>'+HINT:'')+'</div>';
 }
@@ -448,6 +505,7 @@ async function loadRoster(){
       HAS_ROSTER=true; p.classList.remove('hide'); $('name').classList.add('hide'); } }catch(e){}
 }
 (async function init(){
+  try{ const qm=new URLSearchParams(location.search).get('mode'); if(qm) pickMode(qm); }catch(e){}
   S=load(); hud(); if(!S) loadRoster();
   if(S && !S.offline && apiReady()){ try{ applyTimer(await api('GET')); }catch(e){} }
   route();
